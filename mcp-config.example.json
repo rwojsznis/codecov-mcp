@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "codecov": {
+      "command": "node",
+      "args": ["/path/to/codecov-mcp/dist/index.js"],
+      "env": {
+        "CODECOV_SERVICE": "github",
+        "CODECOV_OWNER": "your-username",
+        "CODECOV_REPO": "your-repo",
+        "CODECOV_AUTH_TOKEN": "your-codecov-token"
+      }
+    }
+  }
+}
