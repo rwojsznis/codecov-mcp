@@ -115,11 +115,14 @@ class CodecovMCPServer {
 
       const data = await response.json();
 
+      // Remove irrelevant keys that pollute context
+      const { commit_file_url, commit_sha, ...filteredData } = data;
+
       return {
         content: [
           {
             type: "text",
-            text: JSON.stringify(data, null, 2),
+            text: JSON.stringify(filteredData, null, 2),
           },
         ],
       };
@@ -143,18 +146,21 @@ class CodecovMCPServer {
   }
 }
 
-// Parse command line arguments
-const args = process.argv.slice(2);
+// Read configuration from environment variables
+const service = process.env.CODECOV_SERVICE;
+const ownerUsername = process.env.CODECOV_OWNER;
+const repoName = process.env.CODECOV_REPO;
+const authToken = process.env.CODECOV_AUTH_TOKEN;
 
-if (args.length < 4) {
-  console.error(
-    "Usage: codecov-mcp <service> <owner_username> <repo_name> <auth_token>"
-  );
-  console.error("Example: codecov-mcp github myuser myrepo mytoken");
+if (!service || !ownerUsername || !repoName || !authToken) {
+  console.error("Error: Missing required environment variables");
+  console.error("Required environment variables:");
+  console.error("  CODECOV_SERVICE - Git service (e.g., github, gitlab, bitbucket)");
+  console.error("  CODECOV_OWNER - Repository owner username");
+  console.error("  CODECOV_REPO - Repository name");
+  console.error("  CODECOV_AUTH_TOKEN - Codecov authentication token");
   process.exit(1);
 }
-
-const [service, ownerUsername, repoName, authToken] = args;
 
 const server = new CodecovMCPServer({
   service,

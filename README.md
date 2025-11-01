@@ -15,25 +15,26 @@ npm install
 npm run build
 ```
 
-## Usage
+## Configuration
 
-The server requires four command-line arguments:
+The server is configured using environment variables:
 
-```bash
-node dist/index.js <service> <owner_username> <repo_name> <auth_token>
-```
+### Required Environment Variables
 
-### Arguments
-
-- `service`: The Git service (e.g., `github`, `gitlab`, `bitbucket`)
-- `owner_username`: Repository owner's username
-- `repo_name`: Repository name
-- `auth_token`: Codecov authentication token
+- `CODECOV_SERVICE`: The Git service (e.g., `github`, `gitlab`, `bitbucket`)
+- `CODECOV_OWNER`: Repository owner's username
+- `CODECOV_REPO`: Repository name
+- `CODECOV_AUTH_TOKEN`: Codecov authentication token
 
 ### Example
 
 ```bash
-node dist/index.js github myuser myrepo my_codecov_token
+export CODECOV_SERVICE=github
+export CODECOV_OWNER=myuser
+export CODECOV_REPO=myrepo
+export CODECOV_AUTH_TOKEN=my_codecov_token
+
+node dist/index.js
 ```
 
 ## MCP Configuration
@@ -45,13 +46,13 @@ To use this server with an MCP client, add it to your MCP configuration file:
   "mcpServers": {
     "codecov": {
       "command": "node",
-      "args": [
-        "/path/to/codecov-mcp/dist/index.js",
-        "github",
-        "your-username",
-        "your-repo",
-        "your-codecov-token"
-      ]
+      "args": ["/path/to/codecov-mcp/dist/index.js"],
+      "env": {
+        "CODECOV_SERVICE": "github",
+        "CODECOV_OWNER": "your-username",
+        "CODECOV_REPO": "your-repo",
+        "CODECOV_AUTH_TOKEN": "your-codecov-token"
+      }
     }
   }
 }
@@ -78,6 +79,8 @@ Retrieves coverage report for a specific file from Codecov.
 }
 ```
 
+**Note:** The response excludes `commit_file_url` and `commit_sha` fields to reduce context pollution.
+
 ## API Reference
 
 This server uses the Codecov API endpoint:
@@ -93,8 +96,8 @@ Documentation: https://docs.codecov.com/reference/repos_file_report_retrieve
 # Build the project
 npm run build
 
-# Run in development mode
-npm run dev <service> <owner_username> <repo_name> <auth_token>
+# Run in development mode (with environment variables set)
+CODECOV_SERVICE=github CODECOV_OWNER=myuser CODECOV_REPO=myrepo CODECOV_AUTH_TOKEN=mytoken npm run dev
 ```
 
 ## License
