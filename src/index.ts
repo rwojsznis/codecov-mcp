@@ -1,0 +1,164 @@
+#!/usr/bin/env node
+
+import { Server } from "@modelcontextprotocol/sdk/server/index.js";
+import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+
+const FileReportArgsSchema = z.object({
+  path: z.string().describe("File path to get coverage report for"),
+  branch: z.string().optional().describe("Branch name (optional)"),
+});
+
+interface CodecovConfig {
+  service: string;
+  ownerUsername: string;
+  repoName: string;
+  authToken: string;
+}
+
+class CodecovMCPServer {
+  private server: Server;
+  private config: CodecovConfig;
+
+  constructor(config: CodecovConfig) {
+    this.config = config;
+    this.server = new Server(
+      {
+        name: "codecov-mcp",
+        version: "1.0.0",
+      },
+      {
+        capabilities: {
+          tools: {},
+        },
+      }
+    );
+
+    this.setupHandlers();
+  }
+
+  private setupHandlers() {
+    this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
+      tools: [
+        {
+          name: "get_file_coverage",
+          description:
+            "Get coverage report for a specific file from Codecov. Returns coverage data including line-by-line coverage information.",
+          inputSchema: {
+            type: "object",
+            properties: {
+              path: {
+                type: "string",
+                description: "File path to get coverage report for",
+              },
+              branch: {
+                type: "string",
+                description: "Branch name (optional)",
+              },
+            },
+            required: ["path"],
+          },
+        },
+      ],
+    }));
+
+    this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
+      if (request.params.name === "get_file_coverage") {
+        const args = FileReportArgsSchema.parse(request.params.arguments);
+        return await this.getFileCoverage(args.path, args.branch);
+      }
+
+      throw new Error(`Unknown tool: ${request.params.name}`);
+    });
+  }
+
+  private async getFileCoverage(path: string, branch?: string) {
+    const { service, ownerUsername, repoName, authToken } = this.config;
+
+    // Build the API URL
+    let url = `https://api.codecov.io/api/v2/${service}/${ownerUsername}/repos/${repoName}/file_report/${path}`;
+
+    // Add branch as query parameter if provided
+    if (branch) {
+      url += `?branch=${encodeURIComponent(branch)}`;
+    }
+
+    try {
+      const response = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${authToken}`,
+          Accept: "application/json",
+        },
+      });
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        return {
+          content: [
+            {
+              type: "text",
+              text: `Error fetching coverage report: ${response.status} ${response.statusText}\n${errorText}`,
+            },
+          ],
+          isError: true,
+        };
+      }
+
+      const data = await response.json();
+
+      return {
+        content: [
+          {
+            type: "text",
+            text: JSON.stringify(data, null, 2),
+          },
+        ],
+      };
+    } catch (error) {
+      return {
+        content: [
+          {
+            type: "text",
+            text: `Error: ${error instanceof Error ? error.message : String(error)}`,
+          },
+        ],
+        isError: true,
+      };
+    }
+  }
+
+  async run() {
+    const transport = new StdioServerTransport();
+    await this.server.connect(transport);
+    console.error("Codecov MCP Server running on stdio");
+  }
+}
+
+// Parse command line arguments
+const args = process.argv.slice(2);
+
+if (args.length < 4) {
+  console.error(
+    "Usage: codecov-mcp <service> <owner_username> <repo_name> <auth_token>"
+  );
+  console.error("Example: codecov-mcp github myuser myrepo mytoken");
+  process.exit(1);
+}
+
+const [service, ownerUsername, repoName, authToken] = args;
+
+const server = new CodecovMCPServer({
+  service,
+  ownerUsername,
+  repoName,
+  authToken,
+});
+
+server.run().catch((error) => {
+  console.error("Server error:", error);
+  process.exit(1);
+});
