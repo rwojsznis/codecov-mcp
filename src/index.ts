@@ -79,8 +79,13 @@ class CodecovMCPServer {
   private async getFileCoverage(path: string, branch?: string) {
     const { service, ownerUsername, repoName, authToken } = this.config;
 
-    // Build the API URL
-    let url = `https://api.codecov.io/api/v2/${service}/${ownerUsername}/repos/${repoName}/file_report/${path}`;
+    // Build the API URL with proper encoding
+    const encodedService = encodeURIComponent(service);
+    const encodedOwner = encodeURIComponent(ownerUsername);
+    const encodedRepo = encodeURIComponent(repoName);
+    const encodedPath = encodeURIComponent(path);
+    
+    let url = `https://api.codecov.io/api/v2/${encodedService}/${encodedOwner}/repos/${encodedRepo}/file_report/${encodedPath}`;
 
     // Add branch as query parameter if provided
     if (branch) {
