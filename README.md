@@ -36,6 +36,29 @@ node dist/index.js <service> <owner_username> <repo_name> <auth_token>
 node dist/index.js github myuser myrepo my_codecov_token
 ```
 
+## MCP Configuration
+
+To use this server with an MCP client, add it to your MCP configuration file:
+
+```json
+{
+  "mcpServers": {
+    "codecov": {
+      "command": "node",
+      "args": [
+        "/path/to/codecov-mcp/dist/index.js",
+        "github",
+        "your-username",
+        "your-repo",
+        "your-codecov-token"
+      ]
+    }
+  }
+}
+```
+
+See `mcp-config.example.json` for a template.
+
 ## Tools
 
 ### get_file_coverage
